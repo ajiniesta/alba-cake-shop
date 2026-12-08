@@ -8,19 +8,31 @@ export class AlbaPlayer {
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly heldCakeSprite: Phaser.GameObjects.Image;
   private readonly heldBg: Phaser.GameObjects.Arc;
+  private readonly bootsBadge?: Phaser.GameObjects.Image;
 
   private heldCake: Cake | null = null;
   private targetPos: Phaser.Math.Vector2 | null = null;
   private onArriveCallback: (() => void) | null = null;
   private walkTime = 0;
+  private dustCooldownMs = 0;
 
-  private readonly speed = 330;
+  private readonly speed: number;
+  private readonly speedBootsLevel: number;
   private readonly minX = 80;
   private readonly maxX = 1200;
   private readonly minY = 398;
   private readonly maxY = 690;
 
-  constructor(private readonly scene: Phaser.Scene, x: number, y: number) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    x: number,
+    y: number,
+    walkSpeed = 330,
+    speedBootsLevel = 0
+  ) {
+    this.speed = walkSpeed;
+    this.speedBootsLevel = speedBootsLevel;
+
     this.shadow = scene.add.ellipse(0, 4, 62, 20, 0x4e2c1e, 0.22);
     this.sprite = scene.add.image(0, 0, 'alba').setOrigin(0.5, 1).setScale(0.76);
 
@@ -34,12 +46,24 @@ export class AlbaPlayer {
       .setScale(0.46)
       .setVisible(false);
 
-    this.container = scene.add.container(x, y, [
+    const children: Phaser.GameObjects.GameObject[] = [
       this.shadow,
       this.sprite,
       this.heldBg,
       this.heldCakeSprite,
-    ]);
+    ];
+
+    if (this.speedBootsLevel > 0) {
+      const badgeBg = scene.add
+        .circle(-32, -16, 13, this.speedBootsLevel >= 2 ? 0xfff3bf : 0xffe4ee, 0.95)
+        .setStrokeStyle(2, 0x4e2c1e);
+      this.bootsBadge = scene.add
+        .image(-32, -16, 'upgrade_speed_boots')
+        .setScale(0.2);
+      children.push(badgeBg, this.bootsBadge);
+    }
+
+    this.container = scene.add.container(x, y, children);
     this.container.setDepth(y);
   }
 
@@ -132,6 +156,9 @@ export class AlbaPlayer {
     }
   ): void {
     const dt = deltaMs / 1000;
+    if (this.dustCooldownMs > 0) {
+      this.dustCooldownMs -= deltaMs;
+    }
 
     // Manual keyboard movement overrides point-and-click path if pressed
     let kx = 0;
@@ -192,10 +219,33 @@ export class AlbaPlayer {
   }
 
   private animateWalkStep(dt: number): void {
-    this.walkTime += dt * 16;
+    const freq = this.speedBootsLevel > 0 ? 20 : 16;
+    this.walkTime += dt * freq;
     const bob = Math.abs(Math.sin(this.walkTime)) * -6;
     const tilt = Math.sin(this.walkTime) * 0.045;
     this.sprite.setY(bob);
     this.sprite.setRotation(tilt);
+
+    if (this.speedBootsLevel > 0 && this.dustCooldownMs <= 0) {
+      this.dustCooldownMs = this.speedBootsLevel >= 2 ? 110 : 160;
+      const puff = this.scene.add
+        .circle(
+          this.container.x + (this.sprite.flipX ? 16 : -16),
+          this.container.y - 4,
+          this.speedBootsLevel >= 2 ? 6 : 4.5,
+          this.speedBootsLevel >= 2 ? 0xffe082 : 0xffc1d6,
+          0.75
+        )
+        .setDepth(this.container.y - 1);
+
+      this.scene.tweens.add({
+        targets: puff,
+        y: puff.y - 10,
+        scale: 0.2,
+        alpha: 0,
+        duration: 280,
+        onComplete: () => puff.destroy(),
+      });
+    }
   }
 }

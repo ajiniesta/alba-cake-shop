@@ -130,7 +130,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.createButton(width / 2, height / 2 + 126, 360, 60, mainLabel, 0x66bb6a, () => {
       soundManager.playClick();
-      if (gameState.currentLevel >= 2 || gameState.coins >= 40) {
+      if (gameState.currentLevel >= 2 || gameState.coins >= 35) {
         this.scene.start('ShopScene');
       } else {
         this.scene.start('GameScene');

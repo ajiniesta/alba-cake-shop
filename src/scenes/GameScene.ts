@@ -9,12 +9,16 @@ import {
   canUseOven,
   canUseToppingStation,
   createBakedBase,
+  getAlbaWalkSpeed,
+  getFillingDurationMs,
+  getToppingDurationMs,
 } from '../core/CakeLogic';
 import { gameState } from '../core/GameState';
 import {
   generateLevelOrders,
   getLevelDefinition,
   LEVELS,
+  pickCagonDialogue,
   STATION_TIMINGS_MS,
 } from '../core/LevelConfig';
 import {
@@ -22,32 +26,47 @@ import {
   CakeShape,
   CakeTopping,
   CustomerOrder,
+  DialogueLine,
   FILLING_LABELS,
   LevelDefinition,
   SHAPE_LABELS,
   TOPPING_LABELS,
 } from '../core/types';
 import { AlbaPlayer } from '../entities/AlbaPlayer';
-import { CustomerSlot } from '../entities/CustomerSlot';
+import { CustomerActor } from '../entities/CustomerSlot';
+import { PolyToilet } from '../entities/PolyToilet';
 import { Station } from '../entities/Station';
 import { OptionPopup } from '../ui/OptionPopup';
 
 export class GameScene extends Phaser.Scene {
+  private static readonly QUEUE_SLOT_XS = [145, 455, 765];
+
   private levelDef!: LevelDefinition;
   private pendingOrders: CustomerOrder[] = [];
-  private customerSlots: CustomerSlot[] = [];
+  private counterQueue: CustomerActor[] = [];
+  private activePolyCustomer: CustomerActor | null = null;
+  private polyToilet!: PolyToilet;
   private stations: Station[] = [];
   private alba!: AlbaPlayer;
   private popup!: OptionPopup;
 
   private spawnTimerMs = 0;
   private deliveredCount = 0;
+  private missedVipCount = 0;
+  private resolvedCount = 0;
   private coinsEarnedToday = 0;
   private levelFinished = false;
 
   private customersHudText!: Phaser.GameObjects.Text;
   private coinsHudText!: Phaser.GameObjects.Text;
   private toastContainer: Phaser.GameObjects.Container | null = null;
+
+  private activeDialogueBubble: {
+    container: Phaser.GameObjects.Container;
+    speaker: 'alba' | 'customer';
+    actor: CustomerActor;
+  } | null = null;
+  private dialogueTimers: Phaser.Time.TimerEvent[] = [];
 
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -64,16 +83,34 @@ export class GameScene extends Phaser.Scene {
   public create(): void {
     this.levelDef = getLevelDefinition(gameState.currentLevel);
     this.pendingOrders = generateLevelOrders(this.levelDef.level);
-    this.customerSlots = [];
+    this.counterQueue = [];
+    this.activePolyCustomer = null;
     this.stations = [];
     this.deliveredCount = 0;
+    this.missedVipCount = 0;
+    this.resolvedCount = 0;
     this.coinsEarnedToday = 0;
     this.levelFinished = false;
+    this.clearDialogueSequence();
+
     // First customer arrives right away (900ms)
     this.spawnTimerMs = this.levelDef.spawnIntervalMs - 900;
 
-    // 1. Bakery Background & Wooden Service Counter foreground layer
+    // 1. Bakery Background, Poly portable toilet in the back, & Wooden Service Counter foreground
     this.add.image(640, 360, 'bakery_bg').setDepth(0);
+
+    this.polyToilet = new PolyToilet(this, 1115, 268, (occupied) => {
+      if (occupied) {
+        this.showToast(
+          '🚽 ¡El Poly está ocupado! No se puede entregar el pedido hasta que salga.'
+        );
+      } else {
+        this.showToast(
+          '🚽 Poly portátil de la pastelería (¡listo por si algún cliente tiene un apretón!).'
+        );
+      }
+    });
+
     this.add.image(0, 272, 'counter_fg').setOrigin(0, 0).setDepth(20);
 
     // Click on open kitchen floor to walk freely
@@ -87,19 +124,35 @@ export class GameScene extends Phaser.Scene {
       this.alba.walkTo(pointer.worldX, pointer.worldY);
     });
 
-    // 2. Customer waiting slots behind counter
-    const slotXs = [145, 455, 765];
-    slotXs.forEach((cx, idx) => {
-      this.customerSlots.push(
-        new CustomerSlot(this, idx, cx, (slot) => this.handleCustomerSelected(slot))
-      );
+    // 2. Counter delivery click zones mapped dynamically to the left-packed queue
+    GameScene.QUEUE_SLOT_XS.forEach((slotX, idx) => {
+      const counterZone = this.add
+        .zone(slotX + 45, 315, 250, 140)
+        .setDepth(45)
+        .setInteractive({ useHandCursor: true });
+
+      counterZone.on('pointerdown', () => {
+        if (this.levelFinished) return;
+        const actor = this.counterQueue[idx];
+        if (actor && actor.isAtCounter()) {
+          soundManager.playClick();
+          this.handleCustomerSelected(actor);
+        }
+      });
     });
 
-    // 3. Kitchen Stations based on owned counts
+    // 3. Kitchen Stations based on owned counts & helper upgrades
     this.buildKitchenStations();
 
-    // 4. Alba player in the center of the kitchen
-    this.alba = new AlbaPlayer(this, 640, 465);
+    // 4. Alba player in the center of the kitchen with speed boots upgrade applied
+    const bootsLevel = gameState.upgrades.speedBoots;
+    this.alba = new AlbaPlayer(
+      this,
+      640,
+      465,
+      getAlbaWalkSpeed(bootsLevel),
+      bootsLevel
+    );
     this.popup = new OptionPopup(this);
 
     // Keyboard support
@@ -120,6 +173,7 @@ export class GameScene extends Phaser.Scene {
 
   private buildKitchenStations(): void {
     const owned = gameState.stations;
+    const upgrades = gameState.upgrades;
 
     // Middle Row (y = 505): Ovens (up to 3), Support Trays (2), Trash Bin (1)
     const ovenXs = [165, 370, 575];
@@ -182,6 +236,7 @@ export class GameScene extends Phaser.Scene {
 
     // Bottom Row (y = 648): Filling Stations (up to 3), Topping Stations (up to 2)
     const fillingXs = [185, 405, 625];
+    const fillingDuration = getFillingDurationMs(upgrades.fillingRobot);
     for (let i = 0; i < owned.filling; i++) {
       const x = fillingXs[i];
       const y = 648;
@@ -196,7 +251,8 @@ export class GameScene extends Phaser.Scene {
             y,
             standX: x - 66,
             standY: y + 12,
-            durationMs: STATION_TIMINGS_MS.filling,
+            durationMs: fillingDuration,
+            helperLevel: upgrades.fillingRobot,
           },
           (st) => this.handleStationSelected(st)
         )
@@ -205,6 +261,7 @@ export class GameScene extends Phaser.Scene {
 
     const toppingXs = [875, 1100];
     const toppingsLocked = this.levelDef.allowedToppings.length === 0;
+    const toppingDuration = getToppingDurationMs(upgrades.toppingAi);
     for (let i = 0; i < owned.topping; i++) {
       const x = toppingXs[i];
       const y = 648;
@@ -219,7 +276,8 @@ export class GameScene extends Phaser.Scene {
             y,
             standX: x - 66,
             standY: y + 12,
-            durationMs: STATION_TIMINGS_MS.topping,
+            durationMs: toppingDuration,
+            helperLevel: upgrades.toppingAi,
             lockedMessage: toppingsLocked ? 'Día 2 🔒' : undefined,
           },
           (st) => this.handleStationSelected(st)
@@ -248,7 +306,7 @@ export class GameScene extends Phaser.Scene {
       .text(
         335,
         32,
-        `👤 Clientes atendidos: 0 / ${this.levelDef.totalCustomers}`,
+        `👤 Clientes: 0 / ${this.levelDef.totalCustomers}`,
         {
           fontFamily: 'Trebuchet MS, sans-serif',
           fontSize: '19px',
@@ -302,12 +360,19 @@ export class GameScene extends Phaser.Scene {
 
     menuBtn.on('pointerdown', () => {
       soundManager.playClick();
+      this.clearDialogueSequence();
       this.scene.start('TitleScene');
     });
 
     // Prevent clicks on HUD from triggering kitchen movement
     hudBar.setInteractive();
     void dayTxt;
+  }
+
+  private updateCustomersHud(): void {
+    this.customersHudText.setText(
+      `👤 Clientes: ${this.resolvedCount} / ${this.levelDef.totalCustomers}`
+    );
   }
 
   private showDayIntroBanner(): void {
@@ -349,7 +414,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const bg = this.add
-      .rectangle(0, 0, Math.max(320, message.length * 9.5 + 36), 42, 0x4e2c1e, 0.92)
+      .rectangle(0, 0, Math.max(320, message.length * 9.2 + 38), 42, 0x4e2c1e, 0.92)
       .setStrokeStyle(2.5, 0xffe0b2);
     const txt = this.add
       .text(0, 0, message, {
@@ -373,7 +438,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     const ref = this.toastContainer;
-    this.time.delayedCall(2300, () => {
+    this.time.delayedCall(2400, () => {
       if (this.toastContainer === ref) {
         ref.destroy();
         this.toastContainer = null;
@@ -544,14 +609,50 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private handleCustomerSelected(slot: CustomerSlot): void {
-    if (this.levelFinished) return;
+  private removeFromQueueAndCompact(actor: CustomerActor): void {
+    const idx = this.counterQueue.indexOf(actor);
+    if (idx === -1) return;
+
+    this.counterQueue.splice(idx, 1);
+
+    // Every remaining customer to the right shifts left without leaving any gaps
+    for (let i = 0; i < this.counterQueue.length; i++) {
+      this.counterQueue[i].moveToQueuePosition(i, GameScene.QUEUE_SLOT_XS[i]);
+    }
+  }
+
+  private handleCustomerSelected(actor: CustomerActor): void {
+    if (this.levelFinished || !actor.isAtCounter()) return;
     this.popup.close();
 
-    this.alba.walkTo(slot.standX, slot.standY, () => {
-      const order = slot.getOrder();
-      if (!order) return;
+    const tryInteractAtCounter = () => {
+      if (this.levelFinished || !actor.isAtCounter()) return;
 
+      // If the queue shifted left while Alba was walking over, finish walking to new standX
+      if (Math.abs(this.alba.x - actor.standX) > 35) {
+        this.alba.walkTo(actor.standX, actor.standY, tryInteractAtCounter);
+        return;
+      }
+
+      // If this is a "cagon" customer who hasn't gone to the Poly yet, trigger their urge immediately!
+      if (actor.needsImmediatePolyTrip()) {
+        soundManager.playGentleHint();
+        this.showToast(
+          '🚽 ¡Espera! ¡Al cliente le ha entrado un apretón y corre al Poly!'
+        );
+        actor.triggerImmediatePolyUrge();
+        return;
+      }
+
+      if (!actor.canAcceptDelivery()) {
+        soundManager.playGentleHint();
+        this.showToast(
+          '🚽 No puedes entregar el pedido hasta que el cliente salga del Poly.'
+        );
+        return;
+      }
+
+      const order = actor.order;
       const held = this.alba.getCake();
       if (!canDeliverCake(held) || !held) {
         soundManager.playGentleHint();
@@ -577,20 +678,21 @@ export class GameScene extends Phaser.Scene {
         return;
       }
 
-      // Exact match -> Deliver!
+      // Exact match -> Deliver and immediately shift queue left!
       this.alba.setCake(null);
+      this.removeFromQueueAndCompact(actor);
       this.refreshCustomerHighlights();
-      const reward = slot.completeOrder(() => {
+
+      const reward = actor.completeOrder(() => {
         this.checkNextSpawnOrCompletion();
       });
 
       this.deliveredCount += 1;
+      this.resolvedCount += 1;
       this.coinsEarnedToday += reward;
       gameState.recordOrderCompleted(reward);
 
-      this.customersHudText.setText(
-        `👤 Clientes atendidos: ${this.deliveredCount} / ${this.levelDef.totalCustomers}`
-      );
+      this.updateCustomersHud();
       this.coinsHudText.setText(`${gameState.coins} monedas`);
 
       this.tweens.add({
@@ -599,28 +701,221 @@ export class GameScene extends Phaser.Scene {
         yoyo: true,
         duration: 150,
       });
+    };
+
+    this.alba.walkTo(actor.standX, actor.standY, tryInteractAtCounter);
+  }
+
+  private handleVipTimeout(actor: CustomerActor): void {
+    if (this.levelFinished || actor.isLeavingNow) return;
+
+    this.removeFromQueueAndCompact(actor);
+    this.refreshCustomerHighlights();
+
+    this.missedVipCount += 1;
+    this.resolvedCount += 1;
+    this.updateCustomersHud();
+    this.showToast('👑 ¡Un cliente VIP tenía mucha prisa y se ha marchado!');
+
+    actor.leaveVipTimeout(() => {
+      this.checkNextSpawnOrCompletion();
     });
+  }
+
+  private handleCagonUrge(actor: CustomerActor): void {
+    if (this.levelFinished || this.activePolyCustomer) return;
+
+    this.activePolyCustomer = actor;
+    // Remove from queue so customers to their right advance left immediately
+    this.removeFromQueueAndCompact(actor);
+    this.refreshCustomerHighlights();
+
+    actor.startWalkToPoly(this.polyToilet.x, this.polyToilet.y, () => {
+      if (this.levelFinished) return;
+      this.polyToilet.setOccupied(true);
+
+      // Stay inside the Poly for ~5.2s, then come out to the end of the queue
+      this.time.delayedCall(5200, () => {
+        if (this.levelFinished) return;
+        this.polyToilet.setOccupied(false);
+
+        const tailIndex = this.counterQueue.length;
+        const tailX =
+          GameScene.QUEUE_SLOT_XS[
+            Math.min(tailIndex, GameScene.QUEUE_SLOT_XS.length - 1)
+          ];
+        this.counterQueue.push(actor);
+        this.activePolyCustomer = null;
+
+        actor.returnFromPolyToQueue(
+          this.polyToilet.x,
+          this.polyToilet.y,
+          tailIndex,
+          tailX,
+          () => {
+            if (this.levelFinished) return;
+            actor.updateHighlightForHeldCake(this.alba.getCake());
+            this.playCagonConversation(actor);
+          }
+        );
+      });
+    });
+  }
+
+  private clearDialogueSequence(): void {
+    for (const timer of this.dialogueTimers) {
+      timer.remove(false);
+    }
+    this.dialogueTimers = [];
+    if (this.activeDialogueBubble) {
+      this.activeDialogueBubble.container.destroy();
+      this.activeDialogueBubble = null;
+    }
+  }
+
+  private playCagonConversation(actor: CustomerActor): void {
+    this.clearDialogueSequence();
+    const dialogue = pickCagonDialogue();
+    const stepDurationMs = 2350;
+
+    dialogue.lines.forEach((line, idx) => {
+      const timer = this.time.delayedCall(idx * stepDurationMs, () => {
+        if (this.levelFinished) return;
+        this.showDialogueLineBubble(line, actor, stepDurationMs - 180);
+      });
+      this.dialogueTimers.push(timer);
+    });
+  }
+
+  private showDialogueLineBubble(
+    line: DialogueLine,
+    actor: CustomerActor,
+    visibleMs: number
+  ): void {
+    if (this.activeDialogueBubble) {
+      this.activeDialogueBubble.container.destroy();
+      this.activeDialogueBubble = null;
+    }
+
+    const isAlba = line.speaker === 'alba';
+    soundManager.playDialogueBlip(isAlba);
+
+    const speakerPrefix = isAlba ? '👩‍🍳 Repostera:' : '🧑 Cliente:';
+    const bubbleWidth = Math.min(
+      430,
+      Math.max(250, (speakerPrefix.length + line.text.length) * 8.2 + 40)
+    );
+    const bubbleHeight = 62;
+
+    const fillColor = isAlba ? 0xfff0f6 : 0xfffde7;
+    const strokeColor = isAlba ? 0xd81b60 : 0x6d4c41;
+
+    const shadow = this.add.rectangle(
+      3,
+      4,
+      bubbleWidth,
+      bubbleHeight,
+      0x3b1f14,
+      0.18
+    );
+    const bg = this.add
+      .rectangle(0, 0, bubbleWidth, bubbleHeight, fillColor, 0.98)
+      .setStrokeStyle(3, strokeColor);
+
+    const tail = this.add
+      .triangle(0, bubbleHeight / 2 + 7, 0, 0, 16, 0, 8, 13, fillColor)
+      .setStrokeStyle(2.5, strokeColor);
+
+    const headerTxt = this.add
+      .text(-bubbleWidth / 2 + 14, -15, speakerPrefix, {
+        fontFamily: 'Trebuchet MS, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: isAlba ? '#ad1457' : '#5d4037',
+      })
+      .setOrigin(0, 0.5);
+
+    const bodyTxt = this.add
+      .text(0, 8, line.text, {
+        fontFamily: 'Trebuchet MS, sans-serif',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#3e2217',
+        align: 'center',
+        wordWrap: { width: bubbleWidth - 24 },
+      })
+      .setOrigin(0.5);
+
+    const pos = this.computeDialogueBubblePos(line.speaker, actor);
+
+    const container = this.add
+      .container(pos.x, pos.y, [shadow, tail, bg, headerTxt, bodyTxt])
+      .setDepth(860)
+      .setScale(0.5);
+
+    this.tweens.add({
+      targets: container,
+      scale: 1,
+      duration: 180,
+      ease: 'Back.easeOut',
+    });
+
+    const bubbleRef = { container, speaker: line.speaker, actor };
+    this.activeDialogueBubble = bubbleRef;
+
+    const hideTimer = this.time.delayedCall(visibleMs, () => {
+      if (this.activeDialogueBubble === bubbleRef) {
+        this.activeDialogueBubble = null;
+        this.tweens.add({
+          targets: container,
+          scale: 0.7,
+          alpha: 0,
+          duration: 140,
+          onComplete: () => container.destroy(),
+        });
+      }
+    });
+    this.dialogueTimers.push(hideTimer);
+  }
+
+  private computeDialogueBubblePos(
+    speaker: 'alba' | 'customer',
+    actor: CustomerActor
+  ): { x: number; y: number } {
+    if (speaker === 'alba') {
+      return {
+        x: Phaser.Math.Clamp(this.alba.x, 220, 1060),
+        y: Phaser.Math.Clamp(this.alba.y - 196, 130, 470),
+      };
+    }
+    return {
+      x: Phaser.Math.Clamp(actor.customerX + 36, 210, 1040),
+      y: 120,
+    };
   }
 
   private refreshCustomerHighlights(): void {
     const held = this.alba.getCake();
-    for (const slot of this.customerSlots) {
-      slot.updateHighlightForHeldCake(held);
+    for (const actor of this.counterQueue) {
+      actor.updateHighlightForHeldCake(held);
     }
   }
 
   private checkNextSpawnOrCompletion(): void {
     if (
-      this.deliveredCount >= this.levelDef.totalCustomers &&
-      this.pendingOrders.length === 0
+      this.resolvedCount >= this.levelDef.totalCustomers &&
+      this.pendingOrders.length === 0 &&
+      this.counterQueue.length === 0 &&
+      !this.activePolyCustomer
     ) {
       this.finishLevel();
       return;
     }
 
-    // Smart pacing: if nobody is waiting at the counter, bring next customer within 1.2s!
-    const someoneWaiting = this.customerSlots.some((s) => !s.isEmpty());
-    if (!someoneWaiting && this.pendingOrders.length > 0) {
+    // Smart pacing: if nobody is waiting at the counter or in the Poly, bring next customer within 1.2s
+    const someoneActive =
+      this.counterQueue.length > 0 || this.activePolyCustomer !== null;
+    if (!someoneActive && this.pendingOrders.length > 0) {
       this.spawnTimerMs = Math.max(
         this.spawnTimerMs,
         this.levelDef.spawnIntervalMs - 1200
@@ -630,12 +925,24 @@ export class GameScene extends Phaser.Scene {
 
   private trySpawnCustomer(): void {
     if (this.pendingOrders.length === 0) return;
-    const freeSlot = this.customerSlots.find((s) => s.isEmpty());
-    if (!freeSlot) return;
+
+    // Reserve capacity for any customer currently inside the Poly so they always fit back at the tail
+    const totalActive =
+      this.counterQueue.length + (this.activePolyCustomer ? 1 : 0);
+    if (totalActive >= GameScene.QUEUE_SLOT_XS.length) return;
 
     const nextOrder = this.pendingOrders.shift()!;
-    freeSlot.spawnCustomer(nextOrder, (slot) => this.handleCustomerSelected(slot));
-    freeSlot.updateHighlightForHeldCake(this.alba.getCake());
+    const queueIndex = this.counterQueue.length;
+    const slotX = GameScene.QUEUE_SLOT_XS[queueIndex];
+
+    const actor = new CustomerActor(this, nextOrder, queueIndex, slotX, {
+      onSelect: (a) => this.handleCustomerSelected(a),
+      onVipTimeout: (a) => this.handleVipTimeout(a),
+      onCagonUrge: (a) => this.handleCagonUrge(a),
+    });
+
+    this.counterQueue.push(actor);
+    actor.updateHighlightForHeldCake(this.alba.getCake());
     this.spawnTimerMs = 0;
   }
 
@@ -643,9 +950,10 @@ export class GameScene extends Phaser.Scene {
     if (this.levelFinished) return;
     this.levelFinished = true;
     this.popup.close();
+    this.clearDialogueSequence();
     soundManager.playLevelComplete();
 
-    const { finishedAllLevels, nextLevel } = gameState.advanceAfterLevelComplete();
+    const { finishedAllLevels } = gameState.advanceAfterLevelComplete();
 
     const overlay = this.add
       .rectangle(640, 360, 1280, 720, 0x3b1f14, 0.48)
@@ -653,11 +961,11 @@ export class GameScene extends Phaser.Scene {
       .setInteractive();
 
     const card = this.add
-      .rectangle(0, 0, 620, 390, 0xfffaf6, 0.99)
+      .rectangle(0, 0, 620, 405, 0xfffaf6, 0.99)
       .setStrokeStyle(5, 0x5d3a29);
 
     const title = this.add
-      .text(0, -135, `🎉 ¡Día ${this.levelDef.level} Completado! 🎉`, {
+      .text(0, -142, `🎉 ¡Día ${this.levelDef.level} Completado! 🎉`, {
         fontFamily: 'Trebuchet MS, sans-serif',
         fontSize: '30px',
         fontStyle: 'bold',
@@ -665,33 +973,38 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    const vipLine =
+      this.missedVipCount > 0
+        ? `\nClientes VIP que se fueron con prisa: ${this.missedVipCount}`
+        : '';
+
     const stats = this.add
       .text(
         0,
-        -25,
-        `Tartas entregadas hoy: ${this.deliveredCount}\nMonedas ganadas hoy: +${this.coinsEarnedToday} 🪙\nAhorro total de la tienda: ${gameState.coins} 🪙`,
+        -24,
+        `Tartas entregadas hoy: ${this.deliveredCount}${vipLine}\nMonedas ganadas hoy: +${this.coinsEarnedToday} 🪙\nAhorro total de la tienda: ${gameState.coins} 🪙`,
         {
           fontFamily: 'Trebuchet MS, sans-serif',
-          fontSize: '21px',
+          fontSize: '20px',
           fontStyle: 'bold',
           color: '#6d4c41',
           align: 'center',
-          lineSpacing: 12,
+          lineSpacing: 11,
         }
       )
       .setOrigin(0.5);
 
     const btnLabel = finishedAllLevels
       ? '🏆 ¡Ver Gran Fiesta Final! ▶'
-      : `🛒 Ir a la Tienda (Preparar Día ${nextLevel}) ▶`;
+      : '🛒 Ir a la Tienda (Siguiente día) ▶';
 
     const btnBg = this.add
-      .rectangle(0, 118, 440, 62, 0x66bb6a)
+      .rectangle(0, 124, 440, 62, 0x66bb6a)
       .setStrokeStyle(3.5, 0x3e2723)
       .setInteractive({ useHandCursor: true });
 
     const btnTxt = this.add
-      .text(0, 118, btnLabel, {
+      .text(0, 124, btnLabel, {
         fontFamily: 'Trebuchet MS, sans-serif',
         fontSize: '20px',
         fontStyle: 'bold',
@@ -732,6 +1045,21 @@ export class GameScene extends Phaser.Scene {
 
     for (const st of this.stations) {
       st.update(deltaMs);
+    }
+
+    // Copy array before iterating in case a VIP times out or a cagon customer leaves for the Poly
+    const currentActors = [...this.counterQueue];
+    for (const actor of currentActors) {
+      actor.update(deltaMs);
+    }
+
+    // Follow Alba or shifted customer smoothly if a comic dialogue bubble is currently visible
+    if (this.activeDialogueBubble) {
+      const pos = this.computeDialogueBubblePos(
+        this.activeDialogueBubble.speaker,
+        this.activeDialogueBubble.actor
+      );
+      this.activeDialogueBubble.container.setPosition(pos.x, pos.y);
     }
 
     if (this.pendingOrders.length > 0) {

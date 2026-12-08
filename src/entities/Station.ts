@@ -15,6 +15,7 @@ export interface StationConfig {
   standX: number;
   standY: number;
   durationMs?: number;
+  helperLevel?: number;
   lockedMessage?: string;
 }
 
@@ -54,6 +55,7 @@ export class Station {
     this.standY = config.standY;
     this.durationMs = config.durationMs ?? 3000;
     this.lockedMessage = config.lockedMessage;
+    const helperLevel = config.helperLevel ?? 0;
 
     const textureMap: Record<StationKind, string> = {
       oven: 'oven',
@@ -96,6 +98,26 @@ export class Station {
         .setStrokeStyle(2.5, 0x4e2c1e);
       const badgeIcon = scene.add.image(-42, -88, 'icon_filling_cream').setScale(0.32);
       stationItems.push(badgeBg, badgeIcon);
+
+      if (helperLevel > 0) {
+        const helperBg = scene.add
+          .circle(44, -90, 21, helperLevel >= 2 ? 0xfff3bf : 0xe0f7fa)
+          .setStrokeStyle(2.5, 0x4e2c1e);
+        const helperIcon = scene.add
+          .image(44, -90, 'upgrade_filling_robot')
+          .setScale(0.3);
+        const lvlTag = scene.add
+          .text(44, -71, helperLevel >= 2 ? '⚡⚡' : '⚡', {
+            fontFamily: 'Trebuchet MS, sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#4e2c1e',
+            backgroundColor: '#fff8e1',
+            padding: { x: 3, y: 1 },
+          })
+          .setOrigin(0.5);
+        stationItems.push(helperBg, helperIcon, lvlTag);
+      }
     } else if (this.kind === 'topping') {
       const badgeBg = scene.add
         .circle(-42, -88, 18, 0xfff5fa)
@@ -104,6 +126,26 @@ export class Station {
         .image(-42, -88, 'icon_topping_strawberries')
         .setScale(0.3);
       stationItems.push(badgeBg, badgeIcon);
+
+      if (helperLevel > 0) {
+        const helperBg = scene.add
+          .circle(44, -90, 21, helperLevel >= 2 ? 0xfff3bf : 0xf3e5f5)
+          .setStrokeStyle(2.5, 0x4e2c1e);
+        const helperIcon = scene.add
+          .image(44, -90, 'upgrade_topping_ai')
+          .setScale(0.3);
+        const lvlTag = scene.add
+          .text(44, -71, helperLevel >= 2 ? '⚡⚡' : '⚡', {
+            fontFamily: 'Trebuchet MS, sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#4e2c1e',
+            backgroundColor: '#fff8e1',
+            padding: { x: 3, y: 1 },
+          })
+          .setOrigin(0.5);
+        stationItems.push(helperBg, helperIcon, lvlTag);
+      }
     }
 
     const cakeOffsetY = this.kind === 'oven' ? -64 : this.kind === 'tray' ? -52 : -76;

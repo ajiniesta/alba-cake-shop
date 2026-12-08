@@ -3,6 +3,10 @@ export type CakeFilling = 'custard' | 'cream' | 'chocolate';
 export type CakeTopping = 'candle' | 'sprinkles' | 'strawberries';
 
 export type UpgradeStationType = 'oven' | 'filling' | 'topping';
+export type HelperUpgradeType = 'speedBoots' | 'fillingRobot' | 'toppingAi';
+export type ShopItemType = UpgradeStationType | HelperUpgradeType;
+
+export type CustomerKind = 'normal' | 'vip' | 'cagon';
 
 export interface Cake {
   shape: CakeShape;
@@ -19,14 +23,32 @@ export interface DesiredCake {
 export interface CustomerOrder {
   id: string;
   customerVariant: 1 | 2 | 3 | 4;
+  kind: CustomerKind;
   desiredCake: DesiredCake;
   rewardCoins: number;
+  vipTimeLimitMs?: number;
 }
 
 export interface StationCounts {
   oven: number;
   filling: number;
   topping: number;
+}
+
+export interface HelperUpgradeLevels {
+  speedBoots: number;
+  fillingRobot: number;
+  toppingAi: number;
+}
+
+export interface DialogueLine {
+  speaker: 'alba' | 'customer';
+  text: string;
+}
+
+export interface CagonDialogue {
+  id: string;
+  lines: DialogueLine[];
 }
 
 export interface LevelDefinition {
@@ -41,12 +63,15 @@ export interface LevelDefinition {
   minToppings: number;
   maxToppings: number;
   toppingProbability: number;
+  vipCount: number;
+  vipTimeLimitMs: number;
 }
 
 export interface SaveData {
   currentLevel: number;
   coins: number;
   stations: StationCounts;
+  upgrades: HelperUpgradeLevels;
   totalCakesSold: number;
   completedGame: boolean;
 }

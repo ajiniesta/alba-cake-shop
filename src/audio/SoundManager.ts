@@ -122,6 +122,36 @@ class SoundManager {
       this.playTone(freq, i === melody.length - 1 ? 0.45 : 0.15, 'triangle', 0.14, delays[i]);
     });
   }
+
+  public playVipArrive(): void {
+    this.playTone(783.99, 0.1, 'sine', 0.11, 0);
+    this.playTone(1046.5, 0.12, 'sine', 0.11, 0.08);
+    this.playTone(1318.5, 0.22, 'triangle', 0.12, 0.16);
+  }
+
+  public playVipLeave(): void {
+    this.playTone(440, 0.14, 'sine', 0.09, 0);
+    this.playTone(349.23, 0.16, 'sine', 0.09, 0.11);
+    this.playTone(293.66, 0.22, 'triangle', 0.08, 0.22);
+  }
+
+  public playPolyDoor(): void {
+    this.playTone(220, 0.09, 'triangle', 0.11, 0);
+    this.playTone(165, 0.13, 'sine', 0.1, 0.06);
+  }
+
+  public playPolyFlush(): void {
+    const notes = [392, 330, 262, 196, 294];
+    notes.forEach((freq, idx) => {
+      this.playTone(freq, 0.11, 'sine', 0.09, idx * 0.06);
+    });
+  }
+
+  public playDialogueBlip(isAlba: boolean): void {
+    const base = isAlba ? 660 : 480;
+    this.playTone(base, 0.07, 'triangle', 0.09, 0);
+    this.playTone(base * 1.15, 0.08, 'sine', 0.08, 0.05);
+  }
 }
 
 export const soundManager = new SoundManager();

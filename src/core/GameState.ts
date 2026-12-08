@@ -1,5 +1,11 @@
-import { LEVELS, STATION_UPGRADES } from './LevelConfig';
-import { SaveData, StationCounts, UpgradeStationType } from './types';
+import { HELPER_UPGRADES, LEVELS, STATION_UPGRADES } from './LevelConfig';
+import {
+  HelperUpgradeLevels,
+  HelperUpgradeType,
+  SaveData,
+  StationCounts,
+  UpgradeStationType,
+} from './types';
 
 const STORAGE_KEY = 'alba_cake_shop_save_v1';
 
@@ -32,6 +38,11 @@ export class GameStateManager {
         filling: 1,
         topping: 1,
       },
+      upgrades: {
+        speedBoots: 0,
+        fillingRobot: 0,
+        toppingAi: 0,
+      },
       totalCakesSold: 0,
       completedGame: false,
     };
@@ -55,6 +66,14 @@ export class GameStateManager {
             oven: Math.max(1, Math.min(3, parsed.stations.oven ?? 1)),
             filling: Math.max(1, Math.min(3, parsed.stations.filling ?? 1)),
             topping: Math.max(1, Math.min(2, parsed.stations.topping ?? 1)),
+          },
+          upgrades: {
+            speedBoots: Math.max(0, Math.min(2, parsed.upgrades?.speedBoots ?? 0)),
+            fillingRobot: Math.max(
+              0,
+              Math.min(2, parsed.upgrades?.fillingRobot ?? 0)
+            ),
+            toppingAi: Math.max(0, Math.min(2, parsed.upgrades?.toppingAi ?? 0)),
           },
           totalCakesSold: Math.max(0, parsed.totalCakesSold ?? 0),
           completedGame: Boolean(parsed.completedGame),
@@ -84,6 +103,7 @@ export class GameStateManager {
     return {
       ...this.state,
       stations: { ...this.state.stations },
+      upgrades: { ...this.state.upgrades },
     };
   }
 
@@ -97,6 +117,10 @@ export class GameStateManager {
 
   public get stations(): Readonly<StationCounts> {
     return { ...this.state.stations };
+  }
+
+  public get upgrades(): Readonly<HelperUpgradeLevels> {
+    return { ...this.state.upgrades };
   }
 
   public get totalCakesSold(): number {
@@ -158,6 +182,31 @@ export class GameStateManager {
     }
     this.state.coins -= cost;
     this.state.stations[type] += 1;
+    this.save();
+    return true;
+  }
+
+  public getHelperUpgradeCost(type: HelperUpgradeType): number | null {
+    const meta = HELPER_UPGRADES[type];
+    const level = this.state.upgrades[type];
+    if (level >= meta.maxLevel) {
+      return null;
+    }
+    return meta.costsByCurrentLevel[level] ?? null;
+  }
+
+  public canBuyHelperUpgrade(type: HelperUpgradeType): boolean {
+    const cost = this.getHelperUpgradeCost(type);
+    return cost !== null && this.state.coins >= cost;
+  }
+
+  public buyHelperUpgrade(type: HelperUpgradeType): boolean {
+    const cost = this.getHelperUpgradeCost(type);
+    if (cost === null || this.state.coins < cost) {
+      return false;
+    }
+    this.state.coins -= cost;
+    this.state.upgrades[type] += 1;
     this.save();
     return true;
   }

@@ -8,9 +8,45 @@ import {
 
 export const BASE_CAKE_PRICE = 15;
 export const TOPPING_PRICE = 5;
+export const VIP_REWARD_MULTIPLIER = 2;
 
-export function calculateOrderReward(cake: Pick<DesiredCake, 'toppings'>): number {
-  return BASE_CAKE_PRICE + cake.toppings.length * TOPPING_PRICE;
+export const ALBA_SPEED_BY_BOOTS_LEVEL = [330, 430, 530] as const;
+export const FILLING_DURATION_BY_ROBOT_LEVEL_MS = [3500, 2450, 1550] as const;
+export const TOPPING_DURATION_BY_AI_LEVEL_MS = [2500, 1750, 1100] as const;
+
+export function calculateOrderReward(
+  cake: Pick<DesiredCake, 'toppings'>,
+  isVip = false
+): number {
+  const baseReward = BASE_CAKE_PRICE + cake.toppings.length * TOPPING_PRICE;
+  return isVip ? baseReward * VIP_REWARD_MULTIPLIER : baseReward;
+}
+
+export function getAlbaWalkSpeed(speedBootsLevel: number): number {
+  const idx = Math.max(
+    0,
+    Math.min(ALBA_SPEED_BY_BOOTS_LEVEL.length - 1, Math.floor(speedBootsLevel))
+  );
+  return ALBA_SPEED_BY_BOOTS_LEVEL[idx];
+}
+
+export function getFillingDurationMs(fillingRobotLevel: number): number {
+  const idx = Math.max(
+    0,
+    Math.min(
+      FILLING_DURATION_BY_ROBOT_LEVEL_MS.length - 1,
+      Math.floor(fillingRobotLevel)
+    )
+  );
+  return FILLING_DURATION_BY_ROBOT_LEVEL_MS[idx];
+}
+
+export function getToppingDurationMs(toppingAiLevel: number): number {
+  const idx = Math.max(
+    0,
+    Math.min(TOPPING_DURATION_BY_AI_LEVEL_MS.length - 1, Math.floor(toppingAiLevel))
+  );
+  return TOPPING_DURATION_BY_AI_LEVEL_MS[idx];
 }
 
 export function createBakedBase(shape: CakeShape): Cake {

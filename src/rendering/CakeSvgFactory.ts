@@ -282,6 +282,107 @@ function buildUtilityIconSvgs(): Record<string, string> {
       <rect x="18" y="32" width="104" height="28" rx="12" fill="#fff8f0" stroke="${OUTLINE}" stroke-width="4"/>
       <ellipse cx="70" cy="46" rx="34" ry="10" fill="#ffe9f0" stroke="#f0b6c8" stroke-width="2" stroke-dasharray="5 4"/>
     </svg>`,
+    badge_vip_crown: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+      <path d="M10,46 L14,20 L26,32 L32,14 L38,32 L50,20 L54,46 Z" fill="#ffd54f" stroke="${OUTLINE}" stroke-width="3.5" stroke-linejoin="round"/>
+      <rect x="10" y="44" width="44" height="9" rx="4" fill="#ffb300" stroke="${OUTLINE}" stroke-width="3"/>
+      <circle cx="14" cy="18" r="3.5" fill="#fff8e1" stroke="${OUTLINE}" stroke-width="2"/>
+      <circle cx="32" cy="12" r="4" fill="#ff5c93" stroke="${OUTLINE}" stroke-width="2"/>
+      <circle cx="50" cy="18" r="3.5" fill="#fff8e1" stroke="${OUTLINE}" stroke-width="2"/>
+      <circle cx="32" cy="38" r="3" fill="#4dd0e1" stroke="${OUTLINE}" stroke-width="1.8"/>
+    </svg>`,
+    upgrade_speed_boots: `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+      <ellipse cx="62" cy="102" rx="42" ry="10" fill="rgba(78,44,30,0.16)"/>
+      <!-- Speed lines -->
+      <line x1="12" y1="54" x2="28" y2="54" stroke="#ffd54f" stroke-width="4" stroke-linecap="round"/>
+      <line x1="8" y1="70" x2="26" y2="70" stroke="#ff8fb3" stroke-width="4" stroke-linecap="round"/>
+      <!-- Boot shaft & foot -->
+      <path d="M40,28 L72,28 L72,62 C86,64 100,72 100,86 L100,92 L36,92 L36,52 Z" fill="#ff7096" stroke="${OUTLINE}" stroke-width="4" stroke-linejoin="round"/>
+      <!-- Fluffy cuff -->
+      <rect x="36" y="22" width="40" height="14" rx="7" fill="#fff8fb" stroke="${OUTLINE}" stroke-width="3.5"/>
+      <!-- Sole -->
+      <rect x="34" y="88" width="68" height="10" rx="5" fill="#ffe082" stroke="${OUTLINE}" stroke-width="3.5"/>
+      <!-- Golden wing on boot -->
+      <path d="M46,56 C24,42 18,56 34,64 C22,64 24,75 44,72 Z" fill="#ffd54f" stroke="${OUTLINE}" stroke-width="3" stroke-linejoin="round"/>
+      <polygon points="${getStarPoints(82, 34, 9, 4, 1)}" fill="#ffd54f" stroke="${OUTLINE}" stroke-width="2"/>
+    </svg>`,
+    upgrade_filling_robot: `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+      <ellipse cx="60" cy="104" rx="38" ry="10" fill="rgba(78,44,30,0.16)"/>
+      <!-- Antenna -->
+      <line x1="60" y1="16" x2="60" y2="28" stroke="${OUTLINE}" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="60" cy="14" r="6" fill="#ff7096" stroke="${OUTLINE}" stroke-width="3"/>
+      <!-- Robot body -->
+      <rect x="30" y="28" width="60" height="54" rx="16" fill="#b2ebf2" stroke="${OUTLINE}" stroke-width="4"/>
+      <!-- Visor face -->
+      <rect x="38" y="38" width="44" height="24" rx="9" fill="#fffdf7" stroke="${OUTLINE}" stroke-width="3"/>
+      <circle cx="50" cy="49" r="3.5" fill="${OUTLINE}"/>
+      <circle cx="70" cy="49" r="3.5" fill="${OUTLINE}"/>
+      <path d="M53,55 Q60,60 67,55" fill="none" stroke="#ff7096" stroke-width="3" stroke-linecap="round"/>
+      <!-- Base & piping bag arm -->
+      <rect x="38" y="82" width="44" height="16" rx="7" fill="#80deea" stroke="${OUTLINE}" stroke-width="3.5"/>
+      <path d="M86,56 L104,48 L96,74 Z" fill="#ffe066" stroke="${OUTLINE}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="95" cy="79" r="4" fill="#fff59d" stroke="${OUTLINE}" stroke-width="2"/>
+    </svg>`,
+    upgrade_topping_ai: `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+      <ellipse cx="60" cy="104" rx="38" ry="10" fill="rgba(78,44,30,0.16)"/>
+      <!-- Floating AI tablet/bot -->
+      <rect x="24" y="24" width="72" height="58" rx="16" fill="#e1bee7" stroke="${OUTLINE}" stroke-width="4"/>
+      <rect x="32" y="32" width="56" height="42" rx="10" fill="#311b92" stroke="${OUTLINE}" stroke-width="3"/>
+      <!-- Cute glowing AI eyes & smile -->
+      <path d="M43,49 Q47,43 51,49" fill="none" stroke="#80deea" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M69,49 Q73,43 77,49" fill="none" stroke="#80deea" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M52,59 Q60,66 68,59" fill="none" stroke="#ff80ab" stroke-width="3.2" stroke-linecap="round"/>
+      <!-- Stand & magic AI sparkles -->
+      <path d="M48,82 L72,82 L78,96 L42,96 Z" fill="#ce93d8" stroke="${OUTLINE}" stroke-width="3.5" stroke-linejoin="round"/>
+      <polygon points="${getStarPoints(22, 24, 10, 4.5, 1)}" fill="#ffd54f" stroke="${OUTLINE}" stroke-width="2"/>
+      <polygon points="${getStarPoints(98, 30, 11, 5, 1)}" fill="#4dd0e1" stroke="${OUTLINE}" stroke-width="2"/>
+      <polygon points="${getStarPoints(96, 76, 8, 3.5, 1)}" fill="#ff80ab" stroke="${OUTLINE}" stroke-width="2"/>
+    </svg>`,
+    poly_free: `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="176" viewBox="0 0 120 176">
+      <ellipse cx="60" cy="166" rx="46" ry="9" fill="rgba(78,44,30,0.22)"/>
+      <!-- Vent chimney pipe -->
+      <rect x="90" y="14" width="10" height="44" rx="4" fill="#90a4ae" stroke="${OUTLINE}" stroke-width="3"/>
+      <rect x="87" y="11" width="16" height="7" rx="3" fill="#cfd8dc" stroke="${OUTLINE}" stroke-width="2.5"/>
+      <!-- Rounded white plastic roof -->
+      <path d="M18,40 Q60,14 102,40 L104,48 L16,48 Z" fill="#e0f7fa" stroke="${OUTLINE}" stroke-width="3.8" stroke-linejoin="round"/>
+      <!-- Main cabin body -->
+      <rect x="20" y="46" width="80" height="118" rx="6" fill="#4dd0e1" stroke="${OUTLINE}" stroke-width="4"/>
+      <!-- POLY sign header -->
+      <rect x="27" y="52" width="66" height="18" rx="4" fill="#fffde7" stroke="${OUTLINE}" stroke-width="2.8"/>
+      <text x="60" y="65" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="12" font-weight="bold" fill="${OUTLINE}">POLY</text>
+      <!-- Door frame -->
+      <rect x="30" y="75" width="60" height="83" rx="4" fill="#26c6da" stroke="${OUTLINE}" stroke-width="3.2"/>
+      <!-- Vent slats -->
+      <line x1="38" y1="84" x2="82" y2="84" stroke="#00838f" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="38" y1="89" x2="82" y2="89" stroke="#00838f" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Cute heart/moon window & FREE green lock -->
+      <circle cx="60" cy="108" r="9" fill="#e0f7fa" stroke="${OUTLINE}" stroke-width="2.5"/>
+      <rect x="74" y="116" width="10" height="16" rx="3" fill="#66bb6a" stroke="${OUTLINE}" stroke-width="2.2"/>
+      <!-- Base step -->
+      <rect x="16" y="158" width="88" height="8" rx="3" fill="#0097a7" stroke="${OUTLINE}" stroke-width="3.2"/>
+    </svg>`,
+    poly_occupied: `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="176" viewBox="0 0 120 176">
+      <ellipse cx="60" cy="166" rx="46" ry="9" fill="rgba(78,44,30,0.25)"/>
+      <!-- Vent chimney pipe with little green puff -->
+      <circle cx="95" cy="6" r="5" fill="#aed581" opacity="0.85"/>
+      <rect x="90" y="14" width="10" height="44" rx="4" fill="#90a4ae" stroke="${OUTLINE}" stroke-width="3"/>
+      <rect x="87" y="11" width="16" height="7" rx="3" fill="#cfd8dc" stroke="${OUTLINE}" stroke-width="2.5"/>
+      <!-- Rounded white plastic roof -->
+      <path d="M18,40 Q60,14 102,40 L104,48 L16,48 Z" fill="#e0f7fa" stroke="${OUTLINE}" stroke-width="3.8" stroke-linejoin="round"/>
+      <!-- Main cabin body -->
+      <rect x="20" y="46" width="80" height="118" rx="6" fill="#4dd0e1" stroke="${OUTLINE}" stroke-width="4"/>
+      <!-- POLY sign header -->
+      <rect x="27" y="52" width="66" height="18" rx="4" fill="#ffebee" stroke="${OUTLINE}" stroke-width="2.8"/>
+      <text x="60" y="65" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="11" font-weight="bold" fill="#c62828">OCUPADO</text>
+      <!-- Door frame tightly shut -->
+      <rect x="30" y="75" width="60" height="83" rx="4" fill="#26c6da" stroke="${OUTLINE}" stroke-width="3.2"/>
+      <line x1="38" y1="84" x2="82" y2="84" stroke="#00838f" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="38" y1="89" x2="82" y2="89" stroke="#00838f" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Lit window & RED occupied lock -->
+      <circle cx="60" cy="108" r="9" fill="#fff59d" stroke="${OUTLINE}" stroke-width="2.5"/>
+      <rect x="74" y="116" width="10" height="16" rx="3" fill="#ef5350" stroke="${OUTLINE}" stroke-width="2.2"/>
+      <!-- Base step -->
+      <rect x="16" y="158" width="88" height="8" rx="3" fill="#0097a7" stroke="${OUTLINE}" stroke-width="3.2"/>
+    </svg>`,
   };
 }
 

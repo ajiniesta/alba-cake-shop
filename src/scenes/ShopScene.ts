@@ -1,8 +1,28 @@
 import Phaser from 'phaser';
 import { soundManager } from '../audio/SoundManager';
 import { gameState } from '../core/GameState';
-import { getLevelDefinition, STATION_UPGRADES } from '../core/LevelConfig';
-import { UpgradeStationType } from '../core/types';
+import {
+  getLevelDefinition,
+  HELPER_UPGRADES,
+  STATION_UPGRADES,
+} from '../core/LevelConfig';
+import { HelperUpgradeType, UpgradeStationType } from '../core/types';
+
+interface ShopCardDescriptor {
+  title: string;
+  description: string;
+  iconKey: string;
+  iconScale: number;
+  owned: number;
+  max: number;
+  progressPrefix: string;
+  cost: number | null;
+  canBuy: boolean;
+  buyLabel: string;
+  cardFill: number;
+  cardStroke: number;
+  onBuy: () => boolean;
+}
 
 export class ShopScene extends Phaser.Scene {
   constructor() {
@@ -23,14 +43,14 @@ export class ShopScene extends Phaser.Scene {
 
     // Main store panel
     this.add
-      .rectangle(width / 2, height / 2, 1120, 620, 0xfffaf6, 0.98)
+      .rectangle(width / 2, height / 2, 1160, 652, 0xfffaf6, 0.98)
       .setStrokeStyle(4.5, 0x5d3a29);
 
     // Header
     this.add
-      .text(width / 2 - 140, 92, '🛒 Tienda de Estaciones de Alba', {
+      .text(width / 2 - 135, 68, '🛒 Tienda de Mejoras de Alba', {
         fontFamily: 'Trebuchet MS, sans-serif',
-        fontSize: '30px',
+        fontSize: '29px',
         fontStyle: 'bold',
         color: '#4e2c1e',
       })
@@ -38,12 +58,12 @@ export class ShopScene extends Phaser.Scene {
 
     this.add
       .text(
-        width / 2 - 140,
-        130,
-        `Compra más estaciones para preparar varias tartas en paralelo antes de abrir el Día ${lvlDef.level}.`,
+        width / 2 - 135,
+        102,
+        'Equipa tu pastelería con más estaciones y ayudantes antes de pasar al siguiente día.',
         {
           fontFamily: 'Trebuchet MS, sans-serif',
-          fontSize: '16px',
+          fontSize: '15px',
           color: '#6d4c41',
         }
       )
@@ -51,143 +71,116 @@ export class ShopScene extends Phaser.Scene {
 
     // Coins pill top-right
     this.add
-      .rectangle(1035, 108, 210, 56, 0xfff3bf)
+      .rectangle(1055, 82, 215, 54, 0xfff3bf)
       .setStrokeStyle(3.5, 0xe09f3e);
-    this.add.image(958, 108, 'ui_coin').setScale(0.58);
+    this.add.image(976, 82, 'ui_coin').setScale(0.56);
     this.add
-      .text(1050, 108, `${gameState.coins} monedas`, {
+      .text(1072, 82, `${gameState.coins} monedas`, {
         fontFamily: 'Trebuchet MS, sans-serif',
-        fontSize: '21px',
+        fontSize: '20px',
         fontStyle: 'bold',
         color: '#6b4200',
       })
       .setOrigin(0.5);
 
-    // 3 Upgrade Cards
-    const types: UpgradeStationType[] = ['oven', 'filling', 'topping'];
-    const spriteKeys: Record<UpgradeStationType, string> = {
+    // Build 6 cards: Row 1 = Parallel Stations, Row 2 = Speed & Automation Upgrades
+    const stationTypes: UpgradeStationType[] = ['oven', 'filling', 'topping'];
+    const stationSprites: Record<UpgradeStationType, string> = {
       oven: 'oven',
       filling: 'station_filling',
       topping: 'station_topping',
     };
 
-    types.forEach((type, idx) => {
-      const meta = STATION_UPGRADES[type];
-      const owned = gameState.stations[type];
-      const cost = gameState.getUpgradeCost(type);
-      const canBuy = gameState.canBuyUpgrade(type);
+    const helperTypes: HelperUpgradeType[] = [
+      'speedBoots',
+      'fillingRobot',
+      'toppingAi',
+    ];
+    const helperSprites: Record<HelperUpgradeType, string> = {
+      speedBoots: 'upgrade_speed_boots',
+      fillingRobot: 'upgrade_filling_robot',
+      toppingAi: 'upgrade_topping_ai',
+    };
 
-      const cx = 290 + idx * 350;
-      const cy = 365;
+    const cards: ShopCardDescriptor[] = [
+      ...stationTypes.map((type): ShopCardDescriptor => {
+        const meta = STATION_UPGRADES[type];
+        const owned = gameState.stations[type];
+        const cost = gameState.getUpgradeCost(type);
+        const canBuy = gameState.canBuyUpgrade(type);
+        return {
+          title: meta.name,
+          description: meta.description,
+          iconKey: stationSprites[type],
+          iconScale: 0.48,
+          owned,
+          max: meta.maxCount,
+          progressPrefix: 'En cocina',
+          cost,
+          canBuy,
+          buyLabel: cost !== null ? `➕ Comprar (+1) · ${cost} 🪙` : '',
+          cardFill: 0xfff4f8,
+          cardStroke: 0xd89cb0,
+          onBuy: () => gameState.buyUpgrade(type),
+        };
+      }),
+      ...helperTypes.map((type): ShopCardDescriptor => {
+        const meta = HELPER_UPGRADES[type];
+        const level = gameState.upgrades[type];
+        const cost = gameState.getHelperUpgradeCost(type);
+        const canBuy = gameState.canBuyHelperUpgrade(type);
+        return {
+          title: meta.name,
+          description: meta.description,
+          iconKey: helperSprites[type],
+          iconScale: 0.7,
+          owned: level,
+          max: meta.maxLevel,
+          progressPrefix: 'Nivel',
+          cost,
+          canBuy,
+          buyLabel: cost !== null ? `⚡ Mejorar (Nv.${level + 1}) · ${cost} 🪙` : '',
+          cardFill: 0xf4fbff,
+          cardStroke: 0x8ec5db,
+          onBuy: () => gameState.buyHelperUpgrade(type),
+        };
+      }),
+    ];
 
-      this.add.rectangle(cx + 4, cy + 5, 316, 355, 0x3b1f14, 0.14);
-      this.add
-        .rectangle(cx, cy, 316, 355, 0xfff4f8)
-        .setStrokeStyle(3, 0xd89cb0);
+    const colXs = [272, 640, 1008];
+    const rowYs = [234, 448];
 
-      this.add
-        .text(cx, cy - 146, meta.name, {
-          fontFamily: 'Trebuchet MS, sans-serif',
-          fontSize: '22px',
-          fontStyle: 'bold',
-          color: '#4e2c1e',
-        })
-        .setOrigin(0.5);
+    cards.forEach((card, idx) => {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      const cx = colXs[col];
+      const cy = rowYs[row];
+      this.renderCard(cx, cy, card);
+    });
 
-      this.add.image(cx, cy - 58, spriteKeys[type]).setScale(0.68);
-
-      // Owned visual dots
-      const dots = Array.from({ length: meta.maxCount }, (_, i) =>
-        i < owned ? '●' : '○'
-      ).join(' ');
-      this.add
-        .text(cx, cy + 28, `En tu cocina: ${owned} / ${meta.maxCount}  (${dots})`, {
+    // Next day info + Advance to next day button (no "Día X" wording)
+    this.add
+      .text(
+        405,
+        620,
+        `Novedades del siguiente día:\n${lvlDef.subtitle}`,
+        {
           fontFamily: 'Trebuchet MS, sans-serif',
           fontSize: '15px',
           fontStyle: 'bold',
-          color: '#7b4b3a',
-        })
-        .setOrigin(0.5);
-
-      this.add
-        .text(cx, cy + 72, meta.description, {
-          fontFamily: 'Trebuchet MS, sans-serif',
-          fontSize: '14px',
-          color: '#6d4c41',
+          color: '#5d3a29',
           align: 'center',
-          wordWrap: { width: 276 },
-        })
-        .setOrigin(0.5);
-
-      const btnY = cy + 134;
-      if (cost === null) {
-        this.add
-          .rectangle(cx, btnY, 240, 48, 0xffd54f)
-          .setStrokeStyle(2.5, 0x5d3a29);
-        this.add
-          .text(cx, btnY, '✨ ¡Al máximo! ✨', {
-            fontFamily: 'Trebuchet MS, sans-serif',
-            fontSize: '17px',
-            fontStyle: 'bold',
-            color: '#4e2c1e',
-          })
-          .setOrigin(0.5);
-      } else {
-        const btnBg = this.add
-          .rectangle(cx, btnY, 250, 50, canBuy ? 0x66bb6a : 0xd7ccc8)
-          .setStrokeStyle(3, 0x4e2c1e);
-
-        const btnLabel = canBuy
-          ? `➕ Comprar (+1) · ${cost} 🪙`
-          : `Necesitas ${cost} 🪙`;
-
-        const btnTxt = this.add
-          .text(cx, btnY, btnLabel, {
-            fontFamily: 'Trebuchet MS, sans-serif',
-            fontSize: '16px',
-            fontStyle: 'bold',
-            color: canBuy ? '#ffffff' : '#6d5e59',
-            stroke: canBuy ? '#2e5730' : undefined,
-            strokeThickness: canBuy ? 3 : 0,
-          })
-          .setOrigin(0.5);
-
-        if (canBuy) {
-          btnBg.setInteractive({ useHandCursor: true });
-          btnBg.on('pointerover', () => {
-            btnBg.setScale(1.04);
-            btnTxt.setScale(1.04);
-          });
-          btnBg.on('pointerout', () => {
-            btnBg.setScale(1);
-            btnTxt.setScale(1);
-          });
-          btnBg.on('pointerdown', () => {
-            if (gameState.buyUpgrade(type)) {
-              soundManager.playBuyUpgrade();
-              this.renderShop();
-            }
-          });
+          wordWrap: { width: 610 },
         }
-      }
-    });
-
-    // Next level info + Start Day button
-    this.add
-      .text(390, 610, `Próximo: ${lvlDef.title}\n${lvlDef.subtitle}`, {
-        fontFamily: 'Trebuchet MS, sans-serif',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#5d3a29',
-      })
+      )
       .setOrigin(0.5);
 
     const startBtn = this.add
-      .rectangle(945, 610, 350, 62, 0xff7096)
+      .rectangle(955, 620, 365, 58, 0xff7096)
       .setStrokeStyle(3.5, 0x4e2c1e)
       .setInteractive({ useHandCursor: true });
     const startTxt = this.add
-      .text(945, 610, `🍰 ¡Abrir Tienda! (Día ${lvlDef.level}) ▶`, {
+      .text(955, 620, '🍰 ¡Pasar al siguiente día! ▶', {
         fontFamily: 'Trebuchet MS, sans-serif',
         fontSize: '21px',
         fontStyle: 'bold',
@@ -209,5 +202,114 @@ export class ShopScene extends Phaser.Scene {
       soundManager.playClick();
       this.scene.start('GameScene');
     });
+  }
+
+  private renderCard(cx: number, cy: number, card: ShopCardDescriptor): void {
+    const cw = 340;
+    const ch = 198;
+
+    this.add.rectangle(cx + 4, cy + 5, cw, ch, 0x3b1f14, 0.13);
+    this.add
+      .rectangle(cx, cy, cw, ch, card.cardFill)
+      .setStrokeStyle(3, card.cardStroke);
+
+    // Left icon medallion
+    this.add
+      .circle(cx - 112, cy - 24, 44, 0xffffff, 0.9)
+      .setStrokeStyle(2, card.cardStroke);
+    this.add
+      .image(cx - 112, cy - 24, card.iconKey)
+      .setScale(card.iconScale);
+
+    // Right column text
+    this.add
+      .text(cx + 42, cy - 72, card.title, {
+        fontFamily: 'Trebuchet MS, sans-serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#4e2c1e',
+      })
+      .setOrigin(0.5);
+
+    const dots = Array.from({ length: card.max }, (_, i) =>
+      i < card.owned ? '●' : '○'
+    ).join(' ');
+
+    this.add
+      .text(
+        cx + 42,
+        cy - 46,
+        `${card.progressPrefix}: ${card.owned} / ${card.max}  (${dots})`,
+        {
+          fontFamily: 'Trebuchet MS, sans-serif',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#7b4b3a',
+        }
+      )
+      .setOrigin(0.5);
+
+    this.add
+      .text(cx + 42, cy - 6, card.description, {
+        fontFamily: 'Trebuchet MS, sans-serif',
+        fontSize: '13px',
+        color: '#6d4c41',
+        align: 'center',
+        wordWrap: { width: 206 },
+      })
+      .setOrigin(0.5);
+
+    // Bottom action button
+    const btnY = cy + 68;
+    if (card.cost === null) {
+      this.add
+        .rectangle(cx, btnY, 276, 40, 0xffd54f)
+        .setStrokeStyle(2.5, 0x5d3a29);
+      this.add
+        .text(cx, btnY, '✨ ¡Al máximo! ✨', {
+          fontFamily: 'Trebuchet MS, sans-serif',
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#4e2c1e',
+        })
+        .setOrigin(0.5);
+    } else {
+      const btnBg = this.add
+        .rectangle(cx, btnY, 292, 42, card.canBuy ? 0x66bb6a : 0xd7ccc8)
+        .setStrokeStyle(2.8, 0x4e2c1e);
+
+      const btnLabel = card.canBuy
+        ? card.buyLabel
+        : `Necesitas ${card.cost} 🪙`;
+
+      const btnTxt = this.add
+        .text(cx, btnY, btnLabel, {
+          fontFamily: 'Trebuchet MS, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: card.canBuy ? '#ffffff' : '#6d5e59',
+          stroke: card.canBuy ? '#2e5730' : undefined,
+          strokeThickness: card.canBuy ? 3 : 0,
+        })
+        .setOrigin(0.5);
+
+      if (card.canBuy) {
+        btnBg.setInteractive({ useHandCursor: true });
+        btnBg.on('pointerover', () => {
+          btnBg.setScale(1.03);
+          btnTxt.setScale(1.03);
+        });
+        btnBg.on('pointerout', () => {
+          btnBg.setScale(1);
+          btnTxt.setScale(1);
+        });
+        btnBg.on('pointerdown', () => {
+          if (card.onBuy()) {
+            soundManager.playBuyUpgrade();
+            this.renderShop();
+          }
+        });
+      }
+    }
   }
 }
